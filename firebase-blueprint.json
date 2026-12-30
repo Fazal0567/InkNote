@@ -1,0 +1,206 @@
+{
+  "entities": {
+    "NotebookBackup": {
+      "title": "NotebookBackup",
+      "description": "Metadata for a user notebook backed up to Firestore",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the notebook owner",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Display title of the notebook",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "coverColor": {
+          "type": "string",
+          "description": "Hex color for the notebook cover",
+          "minLength": 4,
+          "maxLength": 20
+        },
+        "coverAccent": {
+          "type": "string",
+          "description": "Hex accent color for the notebook spine or band",
+          "minLength": 4,
+          "maxLength": 20
+        },
+        "defaultPaperStyle": {
+          "type": "string",
+          "enum": ["blank", "ruled", "grid", "dotted"]
+        },
+        "defaultPaperColor": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20
+        },
+        "defaultCanvasMode": {
+          "type": "string",
+          "enum": ["paged", "infinite"]
+        },
+        "isFavorite": {
+          "type": "boolean"
+        },
+        "pageOrder": {
+          "type": "array",
+          "description": "Ordered list of page IDs inside this notebook (max 200)"
+        },
+        "pageCount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "coverColor",
+        "coverAccent",
+        "defaultPaperStyle",
+        "defaultPaperColor",
+        "defaultCanvasMode",
+        "isFavorite",
+        "pageOrder",
+        "pageCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PageBackup": {
+      "title": "PageBackup",
+      "description": "Metadata for a single notebook page backed up to Firestore",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "notebookId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "paperStyle": {
+          "type": "string",
+          "enum": ["blank", "ruled", "grid", "dotted"]
+        },
+        "paperColor": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20
+        },
+        "canvasMode": {
+          "type": "string",
+          "enum": ["paged", "infinite"]
+        },
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        },
+        "chunkCount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "notebookId",
+        "title",
+        "paperStyle",
+        "paperColor",
+        "canvasMode",
+        "width",
+        "height",
+        "chunkCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PageChunkBackup": {
+      "title": "PageChunkBackup",
+      "description": "Chunked array of native vector handwriting elements for a page",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "notebookId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "pageId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "chunkIndex": {
+          "type": "number"
+        },
+        "elements": {
+          "type": "array",
+          "description": "Bounded list of native map vector elements (max 250 per chunk)"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "notebookId",
+        "pageId",
+        "chunkIndex",
+        "elements",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/notebooks/{notebookId}": {
+      "schema": { "$ref": "#/entities/NotebookBackup" },
+      "description": "Owner-isolated notebook metadata for cloud backup"
+    },
+    "/users/{userId}/notebooks/{notebookId}/pages/{pageId}": {
+      "schema": { "$ref": "#/entities/PageBackup" },
+      "description": "Owner-isolated page metadata under a backed-up notebook"
+    },
+    "/users/{userId}/notebooks/{notebookId}/pages/{pageId}/chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/PageChunkBackup" },
+      "description": "Owner-isolated chunked vector strokes, shapes, text, and images for a page"
+    }
+  }
+}

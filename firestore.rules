@@ -1,0 +1,241 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedInVerified() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedInVerified() && request.auth.uid == userId;
+    }
+
+    function isValidPaperStyle(style) {
+      return style in ['blank', 'ruled', 'grid', 'dotted'];
+    }
+
+    function isValidCanvasMode(mode) {
+      return mode in ['paged', 'infinite'];
+    }
+
+    function isValidColor(color) {
+      return color is string && color.size() >= 4 && color.size() <= 20;
+    }
+
+    function isValidNotebook(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 120
+        && isValidColor(data.coverColor)
+        && isValidColor(data.coverAccent)
+        && isValidPaperStyle(data.defaultPaperStyle)
+        && isValidColor(data.defaultPaperColor)
+        && isValidCanvasMode(data.defaultCanvasMode)
+        && data.isFavorite is bool
+        && data.pageOrder is list
+        && data.pageOrder.size() <= 200
+        && (data.pageOrder.size() == 0 || data.pageOrder[0] is string)
+        && data.pageCount is int
+        && data.pageCount >= 0
+        && data.pageCount <= 200
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPage(data, userId, notebookId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.notebookId is string
+        && data.notebookId == notebookId
+        && isValidId(data.notebookId)
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 120
+        && isValidPaperStyle(data.paperStyle)
+        && isValidColor(data.paperColor)
+        && isValidCanvasMode(data.canvasMode)
+        && data.width is number
+        && data.width >= 200
+        && data.width <= 4000
+        && data.height is number
+        && data.height >= 200
+        && data.height <= 4000
+        && data.chunkCount is int
+        && data.chunkCount >= 0
+        && data.chunkCount <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPageChunk(data, userId, notebookId, pageId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.notebookId is string
+        && data.notebookId == notebookId
+        && isValidId(data.notebookId)
+        && data.pageId is string
+        && data.pageId == pageId
+        && isValidId(data.pageId)
+        && data.chunkIndex is int
+        && data.chunkIndex >= 0
+        && data.chunkIndex <= 99
+        && data.elements is list
+        && data.elements.size() <= 250
+        && (data.elements.size() == 0 || data.elements[0] is map)
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId}/notebooks/{notebookId} {
+      allow get: if isOwner(userId) && isValidId(notebookId) && (resource == null || existing().ownerId == request.auth.uid);
+      allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+
+      allow create: if isOwner(userId)
+        && isValidId(notebookId)
+        && incoming().keys().hasAll([
+          'ownerId', 'title', 'coverColor', 'coverAccent',
+          'defaultPaperStyle', 'defaultPaperColor', 'defaultCanvasMode',
+          'isFavorite', 'pageOrder', 'pageCount', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'ownerId', 'title', 'coverColor', 'coverAccent',
+          'defaultPaperStyle', 'defaultPaperColor', 'defaultCanvasMode',
+          'isFavorite', 'pageOrder', 'pageCount', 'createdAt', 'updatedAt'
+        ])
+        && isValidNotebook(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isOwner(userId)
+        && isValidId(notebookId)
+        && isValidNotebook(incoming(), userId)
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'coverColor', 'coverAccent',
+          'defaultPaperStyle', 'defaultPaperColor', 'defaultCanvasMode',
+          'isFavorite', 'pageOrder', 'pageCount', 'updatedAt'
+        ]);
+
+      allow delete: if isOwner(userId)
+        && isValidId(notebookId)
+        && existing().ownerId == request.auth.uid;
+
+      match /pages/{pageId} {
+        allow get: if isOwner(userId)
+          && isValidId(notebookId)
+          && isValidId(pageId)
+          && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId)
+          && isValidId(notebookId)
+          && isValidId(pageId)
+          && incoming().keys().hasAll([
+            'ownerId', 'notebookId', 'title', 'paperStyle', 'paperColor',
+            'canvasMode', 'width', 'height', 'chunkCount', 'createdAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId', 'notebookId', 'title', 'paperStyle', 'paperColor',
+            'canvasMode', 'width', 'height', 'chunkCount', 'createdAt', 'updatedAt'
+          ])
+          && isValidPage(incoming(), userId, notebookId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId)/notebooks/$(notebookId))
+          && get(/databases/$(database)/documents/users/$(userId)/notebooks/$(notebookId)).data.ownerId == request.auth.uid;
+
+        allow update: if isOwner(userId)
+          && isValidId(notebookId)
+          && isValidId(pageId)
+          && isValidPage(incoming(), userId, notebookId)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().notebookId == existing().notebookId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'paperStyle', 'paperColor', 'canvasMode',
+            'width', 'height', 'chunkCount', 'updatedAt'
+          ])
+          && exists(/databases/$(database)/documents/users/$(userId)/notebooks/$(notebookId))
+          && get(/databases/$(database)/documents/users/$(userId)/notebooks/$(notebookId)).data.ownerId == request.auth.uid;
+
+        allow delete: if isOwner(userId)
+          && isValidId(notebookId)
+          && isValidId(pageId)
+          && existing().ownerId == request.auth.uid;
+
+        match /chunks/{chunkId} {
+          allow get: if isOwner(userId)
+            && isValidId(notebookId)
+            && isValidId(pageId)
+            && isValidId(chunkId)
+            && (resource == null || existing().ownerId == request.auth.uid);
+          allow list: if isOwner(userId)
+            && existing().ownerId == request.auth.uid;
+
+          allow create: if isOwner(userId)
+            && isValidId(notebookId)
+            && isValidId(pageId)
+            && isValidId(chunkId)
+            && incoming().keys().hasAll([
+              'ownerId', 'notebookId', 'pageId', 'chunkIndex', 'elements', 'updatedAt'
+            ])
+            && incoming().keys().hasOnly([
+              'ownerId', 'notebookId', 'pageId', 'chunkIndex', 'elements', 'updatedAt'
+            ])
+            && isValidPageChunk(incoming(), userId, notebookId, pageId)
+            && incoming().updatedAt == request.time
+            && exists(/databases/$(database)/documents/users/$(userId)/notebooks/$(notebookId)/pages/$(pageId))
+            && get(/databases/$(database)/documents/users/$(userId)/notebooks/$(notebookId)/pages/$(pageId)).data.ownerId == request.auth.uid;
+
+          allow update: if isOwner(userId)
+            && isValidId(notebookId)
+            && isValidId(pageId)
+            && isValidId(chunkId)
+            && isValidPageChunk(incoming(), userId, notebookId, pageId)
+            && existing().ownerId == request.auth.uid
+            && incoming().ownerId == existing().ownerId
+            && incoming().notebookId == existing().notebookId
+            && incoming().pageId == existing().pageId
+            && incoming().updatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'chunkIndex', 'elements', 'updatedAt'
+            ])
+            && exists(/databases/$(database)/documents/users/$(userId)/notebooks/$(notebookId)/pages/$(pageId))
+            && get(/databases/$(database)/documents/users/$(userId)/notebooks/$(notebookId)/pages/$(pageId)).data.ownerId == request.auth.uid;
+
+          allow delete: if isOwner(userId)
+            && isValidId(notebookId)
+            && isValidId(pageId)
+            && isValidId(chunkId)
+            && existing().ownerId == request.auth.uid;
+        }
+      }
+    }
+  }
+}

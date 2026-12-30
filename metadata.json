@@ -1,0 +1,6 @@
+{
+  "name": "InkNote",
+  "description": "A digital handwriting notebook with smooth pressure-sensitive vector strokes, customizable paper, PDF export, offline storage, and optional cloud backup.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
